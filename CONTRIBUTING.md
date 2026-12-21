@@ -10,7 +10,6 @@ Thank you for contributing to `mnemosync.ag`.
 - `tests/test_migration.py` — Automated regression tests for Windows.
 - `tests/test_posix_migration.py` — Static cross-platform tests plus native Linux and macOS end-to-end tests.
 - `README.md` — Complete documentation, operational runbook, and parameter reference.
-- `RUNBOOK.md` — Deprecated redirect pointing to `README.md`.
 
 ## Contribution Guidelines
 
