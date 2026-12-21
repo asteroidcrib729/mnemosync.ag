@@ -3,11 +3,44 @@
 [![CI](https://github.com/asteroidcrib729/mnemosync.ag/actions/workflows/ci.yml/badge.svg)](https://github.com/asteroidcrib729/mnemosync.ag/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Dedicated native migration utilities for **Windows**, **Linux**, and **macOS** that preserve Antigravity IDE workspaces, VS Code extension/editor state, local edit history, hot-exit backups, Antigravity 2.0 projects, and conversation metadata/search indexes after renaming or moving a project root directory:
+Cross-platform state, workspace, and SQLite/Protobuf/JSON artifact backup & migration CLI in **Bash** and **PowerShell** (Python 3 standard library only). Originally built to preserve **Antigravity IDE** workspaces, VS Code extension/editor state, local edit history, hot-exit backups, Antigravity 2.0 projects, and conversation metadata/search indexes after renaming or moving a project root directory:
 
 - **Windows:** [`MnemoSync-Windows.ps1`](./MnemoSync-Windows.ps1)
 - **Linux:** [`MnemoSync-Linux.sh`](./MnemoSync-Linux.sh)
 - **macOS:** [`MnemoSync-MacOS.sh`](./MnemoSync-MacOS.sh)
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A["Source Profile (workspaceStorage, SQLite, Protobuf, JSON, History)"] --> B["Pre-Flight & Dry-Run (app closed, lock check, preview)"]
+    B --> C["Snapshot Backup (User_AutoBackup & per-file backup)"]
+    C --> D["Transactional Migrate (OS MD5 hash & path rewrite)"]
+    D --> E["Read-Only Verify (integrity & leftover audit)"]
+    E -->|PASS| F["Optional Cleanup (prune old entries/backups)"]
+    E -->|FAIL / Error| G["Restore / Rollback (automatic or --restore)"]
+```
+
+## Example Dry-Run Output
+
+Running without `-Apply` / `--apply` validates the environment and previews every change without modifying disk state:
+
+```text
+[Workspace] Source hash folder : aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+[Workspace] Created target hash: df3ac1bb1dd70a4f7a7997e6b8d12f9f
+[Workspace] Copy state & extensions: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> df3ac1bb1dd70a4f7a7997e6b8d12f9f (preserving workspace.json)
+[Backups]   Migrate hot-exit folder: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -> df3ac1bb1dd70a4f7a7997e6b8d12f9f
+[SQLite]    globalStorage/state.vscdb -> ItemTable.value [history.recentlyOpenedPathsList]
+[SQLite]    workspaceStorage/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/state.vscdb -> ItemTable.value [memento/workbench.parts.editor]
+[JSON]      globalStorage/storage.json
+[JSON]      Backups/workspaces.json
+[SQLite]    .gemini/antigravity/conversation_summaries.db -> conversation_summaries.workspace_uris [rowid=1]
+[SQLite]    .gemini/antigravity/conversation_summaries.db -> conversations_fts [conversation_id=c1]
+[Project]   .gemini/config/projects/1.json
+
+Items to update: 7
+Status: DRY RUN COMPLETE (re-run with -Apply to commit changes)
+```
 
 ## Features
 
