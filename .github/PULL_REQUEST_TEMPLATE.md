@@ -10,7 +10,7 @@
 - [ ] Linux (`MnemoSync-Linux.sh`)
 - [ ] macOS (`MnemoSync-MacOS.sh`)
 - [ ] Tests (`tests/`)
-- [ ] Documentation / Config (`README.md`, `RUNBOOK.md`, `.github/`, `.vscode/`)
+- [ ] Documentation / Config (`README.md`, `.github/`, `.vscode/`)
 
 ## Verification Checklist
 

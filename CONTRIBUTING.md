@@ -9,7 +9,8 @@ Thank you for contributing to `mnemosync.ag`.
 - `MnemoSync-MacOS.sh` — Native macOS Bash/zsh + embedded Python 3 engine (LF, executable `0755`).
 - `tests/test_migration.py` — Automated regression tests for Windows.
 - `tests/test_posix_migration.py` — Static cross-platform tests plus native Linux and macOS end-to-end tests.
-- `RUNBOOK.md` — Detailed operational guide and parameter reference.
+- `README.md` — Complete documentation, operational runbook, and parameter reference.
+- `RUNBOOK.md` — Deprecated redirect pointing to `README.md`.
 
 ## Contribution Guidelines
 
