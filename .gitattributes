@@ -1,11 +1,43 @@
-* text=auto
+# Default text normalization (LF in repository and working tree)
+* text=auto eol=lf
+
+# Windows PowerShell scripts (CRLF)
 *.ps1 text eol=crlf
+
+# POSIX shell scripts (LF)
 *.sh text eol=lf
+
+# Documentation and configuration
 *.md text eol=lf
+*.json text eol=lf
 *.jsonc text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
 *.py text eol=lf
+*.toml text eol=lf
+.editorconfig text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
 LICENSE text eol=lf
+
+# Binary assets (prevent line-ending corruption)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.db binary
+*.sqlite binary
+*.vscdb binary
+*.pb binary
+
+# Keep release archives focused on runtime scripts and documentation
+.github export-ignore
+.vscode export-ignore
+tests export-ignore
+.editorconfig export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+.markdownlint-cli2.jsonc export-ignore
+pyproject.toml export-ignore

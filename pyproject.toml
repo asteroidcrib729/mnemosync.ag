@@ -1,0 +1,12 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test suites intentionally use assert for narrowing, invoke local scripts via subprocess,
+# reference dummy POSIX paths, and verify VS Code's non-cryptographic MD5 workspace hash.
+"tests/*.py" = ["S101", "S108", "S324", "S603", "S607"]

@@ -1,0 +1,75 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ['actions', 'python']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Extract embedded Python engines for CodeQL
+        if: matrix.language == 'python'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          out = Path(".codeql-extracted")
+          out.mkdir(exist_ok=True)
+
+          def extract(src: str, start_marker: str, end_marker: str) -> str:
+              raw = Path(src).read_text(encoding="utf-8")
+              start = raw.index(start_marker) + len(start_marker)
+              end = raw.index(end_marker, start)
+              return raw[start:end].lstrip("\r\n")
+
+          (out / "windows_engine.py").write_text(
+              extract("MnemoSync-Windows.ps1", "$pyScript = @'", "\n'@"),
+              encoding="utf-8",
+          )
+          (out / "linux_engine.py").write_text(
+              extract("MnemoSync-Linux.sh", 'cat <<\'__AG_MIGRATE_PY__\' > "$TEMP_PY"\n', "\n__AG_MIGRATE_PY__"),
+              encoding="utf-8",
+          )
+          (out / "macos_engine.py").write_text(
+              extract("MnemoSync-MacOS.sh", 'cat <<\'__AG_MIGRATE_PY__\' > "$TEMP_PY"\n', "\n__AG_MIGRATE_PY__"),
+              encoding="utf-8",
+          )
+          print("Extracted embedded Python engines:", sorted(p.name for p in out.glob("*.py")))
+          PY
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

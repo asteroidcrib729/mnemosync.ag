@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Test: Python unit suite",
+      "type": "shell",
+      "command": "python3 -m unittest discover -s tests -v",
+      "windows": {
+        "command": "python -m unittest discover -s tests -v"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint: Ruff (tests)",
+      "type": "shell",
+      "command": "ruff check tests/",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint: Markdown (markdownlint-cli2)",
+      "type": "shell",
+      "command": "npx --yes markdownlint-cli2 \"**/*.md\" \"LICENSE\" \"!node_modules/**\"",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint: PowerShell (Windows)",
+      "type": "shell",
+      "command": "pwsh -NoProfile -Command \"Invoke-ScriptAnalyzer -Path .\\MnemoSync-Windows.ps1 -ExcludeRule PSAvoidUsingWriteHost -Severity Warning, Error\"",
+      "windows": {
+        "command": "powershell -NoProfile -Command \"$ErrorActionPreference='Stop'; $p=(Resolve-Path '.\\MnemoSync-Windows.ps1').Path; $e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$null,[ref]$e); if($e.Count){$e; exit 1}; Invoke-ScriptAnalyzer -Path $p -ExcludeRule PSAvoidUsingWriteHost -Severity Warning,Error\""
+      },
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Lint: Bash syntax + ShellCheck (POSIX)",
+      "type": "shell",
+      "command": "bash -n ./MnemoSync-Linux.sh && bash -n ./MnemoSync-MacOS.sh && shellcheck ./MnemoSync-Linux.sh ./MnemoSync-MacOS.sh",
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

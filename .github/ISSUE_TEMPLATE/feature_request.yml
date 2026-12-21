@@ -1,0 +1,30 @@
+name: Feature Request
+description: Suggest an improvement or new capability
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Affected Platform(s)
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Documentation / CI
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or use case does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the expected CLI flags, behavior, or documentation change.
+    validations:
+      required: true

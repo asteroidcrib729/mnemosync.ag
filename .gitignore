@@ -4,13 +4,16 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 *.lnk
+.DS_Store
+._*
 
-# Python artifacts
+# Python artifacts and linter caches
 __pycache__/
 *.py[cod]
 *.pyo
 .venv/
 venv/
+.ruff_cache/
 
 # Temporary, log, and backup artifacts
 *.tmp
@@ -19,6 +22,9 @@ venv/
 *.vscdb-wal
 *.vscdb-shm
 *.vscdb-journal
+*.db-wal
+*.db-shm
+*.db-journal
 User_AutoBackup_*/
 Migration_FileBackup_*/
 antigravity_AutoBackup_*/
@@ -29,8 +35,11 @@ Application-Run.txt
 *.local.txt
 *.local.ps1
 
-# Editor artifacts
-.vscode/
+# Editor artifacts (share curated .vscode configuration)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/tasks.json
 .idea/
 *.swp
 *.swo

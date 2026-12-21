@@ -10,20 +10,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -46,24 +51,25 @@ jobs:
           }
 
       - name: Lint Python tests with Ruff
-        uses: astral-sh/ruff-action@v3
+        uses: astral-sh/ruff-action@v4
         with:
           args: 'check tests/'
 
       - name: Lint Markdown files
-        run: npx --yes markdownlint-cli2 README.md RUNBOOK.md LICENSE
+        run: npx --yes markdownlint-cli2 "**/*.md" "LICENSE" "!node_modules/**"
 
       - name: Run automated migration test suite
         run: python -m unittest discover -s tests -v
 
   validate-linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
@@ -73,17 +79,97 @@ jobs:
           bash -n ./MnemoSync-MacOS.sh
           shellcheck ./MnemoSync-Linux.sh ./MnemoSync-MacOS.sh
 
+      - name: Validate repository hygiene (modes, EOL, JSON, YAML)
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+          import yaml
+
+          errors = []
+
+          # 1. Executable bit on POSIX shell scripts
+          for script in ("MnemoSync-Linux.sh", "MnemoSync-MacOS.sh"):
+              out = subprocess.check_output(["git", "ls-files", "-s", script], text=True).strip()
+              if not out.startswith("100755 "):
+                  errors.append(f"Expected 100755 mode for {script}, got: {out!r}")
+
+          # 2. Line-ending enforcement matching .gitattributes
+          lf_exts = {".sh", ".py", ".md", ".yml", ".yaml", ".json", ".jsonc", ".toml"}
+          lf_names = {".editorconfig", ".gitignore", ".gitattributes", "LICENSE"}
+          eol_lines = subprocess.check_output(["git", "ls-files", "--eol"], text=True).splitlines()
+          files = []
+          for line in eol_lines:
+              meta, f = line.split("\t", 1)
+              files.append(f)
+              p = Path(f)
+              if p.suffix == ".ps1":
+                  if "eol=crlf" not in meta:
+                      errors.append(f"{f}: expected gitattribute eol=crlf ({meta})")
+              elif p.suffix in lf_exts or p.name in lf_names:
+                  if "i/crlf" in meta or "i/mixed" in meta:
+                      errors.append(f"{f}: expected LF in git index ({meta})")
+                  if b"\r" in p.read_bytes():
+                      errors.append(f"{f}: expected LF line endings in working tree (found CR)")
+
+          # 3. JSON / JSONC syntax
+          for jp in sorted(Path(".vscode").glob("*.json")):
+              try:
+                  json.loads(jp.read_text(encoding="utf-8"))
+              except json.JSONDecodeError as exc:
+                  errors.append(f"{jp}: invalid JSON ({exc})")
+          mc = Path(".markdownlint-cli2.jsonc")
+          if mc.is_file():
+              stripped = re.sub(r"^\s*//.*$", "", mc.read_text(encoding="utf-8"), flags=re.M)
+              try:
+                  json.loads(stripped)
+              except json.JSONDecodeError as exc:
+                  errors.append(f"{mc}: invalid JSONC ({exc})")
+
+          # 4. YAML syntax across .github/
+          for yp in sorted(Path(".github").rglob("*.yml")):
+              try:
+                  yaml.safe_load(yp.read_text(encoding="utf-8"))
+              except yaml.YAMLError as exc:
+                  errors.append(f"{yp}: invalid YAML ({exc})")
+
+          if errors:
+              for err in errors:
+                  print(f"ERROR: {err}", file=sys.stderr)
+              sys.exit(1)
+          print(f"Hygiene OK ({len(files)} tracked files checked).")
+          PY
+
+      - name: Lint GitHub Actions workflows with actionlint
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+        run: |
+          set -euo pipefail
+          ASSET="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          CHECKSUMS="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          curl -fsSL "${BASE_URL}/${ASSET}" -o "/tmp/${ASSET}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS}" -o "/tmp/${CHECKSUMS}"
+          (cd /tmp && grep "  ${ASSET}$" "${CHECKSUMS}" | sha256sum -c -)
+          tar -xzf "/tmp/${ASSET}" -C /tmp actionlint
+          /tmp/actionlint -color
+
       - name: Run Linux migration tests
         run: python3 -m unittest discover -s tests -p "test_posix_migration.py" -v
 
   validate-macos:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 

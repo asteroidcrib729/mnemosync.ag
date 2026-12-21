@@ -1,0 +1,116 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository (full history)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks on git history and working tree
+        env:
+          GITLEAKS_VERSION: '8.30.1'
+        run: |
+          set -euo pipefail
+          ASSET="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          CHECKSUMS="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL "${BASE_URL}/${ASSET}" -o "/tmp/${ASSET}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS}" -o "/tmp/${CHECKSUMS}"
+          (cd /tmp && grep "  ${ASSET}$" "${CHECKSUMS}" | sha256sum -c -)
+          tar -xzf "/tmp/${ASSET}" -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose .
+          /tmp/gitleaks dir --redact --verbose .
+
+  python-sast:
+    name: Python SAST (Ruff security rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Lint tests with Ruff (including S security rules)
+        uses: astral-sh/ruff-action@v4
+        with:
+          args: 'check tests/'
+
+      - name: Extract and scan embedded Python engines
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+          python3 - "$TMP_DIR" <<'PY'
+          import sys
+          from pathlib import Path
+
+          out = Path(sys.argv[1])
+
+          def extract(src: str, start_marker: str, end_marker: str) -> str:
+              raw = Path(src).read_text(encoding="utf-8")
+              start = raw.index(start_marker) + len(start_marker)
+              end = raw.index(end_marker, start)
+              return raw[start:end].lstrip("\r\n")
+
+          (out / "windows_engine.py").write_text(
+              extract("MnemoSync-Windows.ps1", "$pyScript = @'", "\n'@"),
+              encoding="utf-8",
+          )
+          (out / "linux_engine.py").write_text(
+              extract("MnemoSync-Linux.sh", 'cat <<\'__AG_MIGRATE_PY__\' > "$TEMP_PY"\n', "\n__AG_MIGRATE_PY__"),
+              encoding="utf-8",
+          )
+          (out / "macos_engine.py").write_text(
+              extract("MnemoSync-MacOS.sh", 'cat <<\'__AG_MIGRATE_PY__\' > "$TEMP_PY"\n', "\n__AG_MIGRATE_PY__"),
+              encoding="utf-8",
+          )
+          PY
+          python3 -m pip install --quiet ruff
+          # Expected ignores on embedded engines:
+          #   S110/S112: intentional best-effort skipping of unrelated/unreadable files
+          #   S324: VS Code workspaceStorage hash algorithm is non-cryptographic MD5
+          #   S608: table/column identifiers come from sqlite_master/PRAGMA table_info; values are parameterized
+          ruff check --no-cache --select S,E9,F63,F7,F82 --ignore S110,S112,S324,S608 "$TMP_DIR"
+
+  workflow-security:
+    name: Workflow security audit (zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Run zizmor on GitHub Actions workflows
+        run: |
+          python3 -m pip install --quiet zizmor
+          zizmor --persona regular --min-severity high .github/workflows
